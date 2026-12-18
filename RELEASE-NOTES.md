@@ -18,7 +18,7 @@ The release allows for the disablement of two interfaces which exist in addition
   - The use of the distribution protocol for handoffs is an experimental feature, in that it has not been subject to a broad set of performance tests.  Using this configuration option should first be tested in pre-production environments, and if it cannot be tested, ip-based handoffs must continue to be supported, but access to the listener should be protected within the environment.
   - There is mitigation within the release against attacks on the handoff listener, but an unsecured API will still be subject to attacks leading to both denial of service and data loss.
 
-There are a number of security changes to protect a Riak cluster from untrusted inputs which were previously processed using the [erlang binary_to_term function](https://com.erlef.org/wg/sec/2026/11/24/stop-using-binary-to-term.html):
+There are a number of security changes to protect a Riak cluster from inputs which were previously processed using the [erlang binary_to_term function](https://com.erlef.org/wg/sec/2026/11/24/stop-using-binary-to-term.html):
 
 - The vector clock decoding now includes a size-limit check during decompression, and a validation stage prior to decoding.
 - Handoff inputs will block compressed payloads, and prevent unsafe inputs that may lead to atom explosion attacks.
@@ -51,7 +51,7 @@ There are a number of minor fixes and functional changes:
 - Compaction within the leveled journal is now triggered even if only a small number (o1K) of keys are being changed on a vnode.
 - Improved error handling on backend startup, and on some console commands.
 - Vnode stats are now added correctly when a fold is terminated due to max_results being hit. 
-- Miscellaneous changes to fix spelling, code formatting, replace FSMs and remove unused functions.
+- Miscellaneous changes to fix spelling, code formatting, replace legacy code and remove unused functions.
 
 This release resolves the following CVEs: CVE-2026-77861, CVE-2026-144197, CVE-2026-127291, CVE-2026-127291 and CVE-2026-123636.
 
