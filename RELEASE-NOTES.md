@@ -1,5 +1,62 @@
 # Riak KV Release Notes
 
+## Riak KV 3.4.2 Release Notes
+
+This release contains a number of important security and functional fixes.  It is recommended to upgrade to Riak 3.4.2.
+
+The release has two breaking changes:
+
+- The introduction of [API Block Lists](https://openriak.github.io/riak/OperationsAndTroubleshootingGuide.html#api-block-lists), which can disable access to features via the API when Riak Security is not enabled.  The Map/Reduce capability is disabled by default as of Riak 3.4.2 - to use Map/Reduce in Riak 3.4.2 an updated block list must be added to the riak.conf, or Riak security must be enabled
+  - The Map/Reduce API opens Riak to a broad scope of security vulnerabilities.  Do not unblock and use the feature without giving full consideration of the security consequences.
+- Objects added via the HTTP API with content-type `application/x-erlang-binary` are no longer subject to special treatment.
+  - Objects will continue to be returned as-was, but Map functions referencing such objects will need to be changed to expect the object to be in its binary form - if the object was last PUT following the update of the receiving node to release 3.4.2.
+
+The release allows for the disablement of two interfaces which exist in addition to the normal HTTP and PB API:
+
+- The riak_repl legacy replication feature enables a Cluster Manager API.  If riak_repl is not in use in the cluster, this [listener should be disabled](https://openriak.github.io/riak/OperationsAndTroubleshootingGuide.html#disable-cluster-manager-listener) via configuration to prevent security attacks via the interface.  Disabling this interface has no impact on nextgen replication.
+- The [handoff listener can also be disabled](https://openriak.github.io/riak/OperationsAndTroubleshootingGuide.html#disable-handoff-listener).  To disable this listener, the whole cluster must first be configured to use the erlang distribution protocol for handoffs.
+  - The use of the distribution protocol for handoffs is an experimental feature, in that it has not been subject to a broad set of performance tests.  Using this configuration option should first be tested in pre-production environments, and if it cannot be tested, ip-based handoffs must continue to be supported, but access to the listener should be protected within the environment.
+  - There is mitigation within the release against attacks on the handoff listener, but an unsecured API will still be subject to attacks leading to both denial of service and data loss.
+
+There are a number of security changes to protect a Riak cluster from untrusted inputs which were previously processed using the [erlang binary_to_term function](https://com.erlef.org/wg/sec/2026/11/24/stop-using-binary-to-term.html):
+
+- The vector clock decoding now includes a size-limit check during decompression, and a validation stage prior to decoding.
+- Handoff inputs will block compressed payloads, and prevent unsafe inputs that may lead to atom explosion attacks.
+  - For security, handoffs still require  controls within the environment.  Controls should restrict access to the handoff listener to other nodes within the cluster, or otherwise the listener should be disabled.
+- The continuation element provided in index queries is now validated prior to decoding.
+- The result queue reference used to fetch queue-based responses to queries is now validated prior to decoding.
+
+There are a number of fixes to critical issues  provided as part of this release:
+
+- The [conditional PUT API](https://openriak.github.io/riak/ObjectAPI.html#conditional-requests)  failed to function as expected in conjunction with other Riak features, in particular NextGen Replication, due to an error which caused the PUT to be uncoordinated.
+- An issue whereby the `snyc_on_write` property could cause a crash when used with multi-backend has been resolved.
+- A fault in max_results handling in the [new Query API](https://openriak.github.io/riak/QueryAPI.html) has been resolved, so that queries do not crash when an individual vnode has no remaining results.
+
+There is a performance optimisation within the leveled backend:
+
+- Metadata within the leveled ledger can now be kept in a binary format (`leveled.ledger_value_version = v3`), reducing the volume of term_to_binary and binary_to_term conversion required during both read and write activity.
+  - This improvement is off by default in 3.4.2, the `ledger_value_version` is set to `v2` to support rollback of the release - change the setting in `riak.conf` to get the performance improvement.
+  - The `v3` format will become the default in a future release.
+
+There are a number of minor fixes and functional changes:
+
+- Two changes from Riak 3.2 that were missing in Riak 3.4.0 and 3.4.1 have been re-added: improvements to support for data_size in multi-backends, and the support of ipv6 address in sink peer configuration. 
+- An issue is resolved whereby running an AAE reporting command could crash an AAE process if called when the store was in the loading state 
+- Membership requests via the protocol buffer API can now be accepted without a Queue Name.
+- Additional [statistics](https://openriak.github.io/riak/OperationsAndTroubleshootingGuide.html#riak-stats) have been added to count the addition of tombstones and use of PB Object API - node_put_fsm_tombstones_total, node_pb_put_requests_total, node_pb_get_requests_total, node_pb_delete_requests_total.
+- A race condition on shutdown of a node concurrent to ring changes has been resolved.
+- Node worker pools are now monitored for some activity (e.g. tictacaae rebuilds), so processes waiting can be notified should the worker fail.
+- Internal utilities have been added to examine the efficiency of the deployed Riak ring.
+- The max_size of the logger log file can now be set to `infinity`.
+- Compaction within the leveled journal is now triggered even if only a small number (o1K) of keys are being changed on a vnode.
+- Improved error handling on backend startup, and on some console commands.
+- Vnode stats are now added correctly when a fold is terminated due to max_results being hit. 
+- Miscellaneous changes to fix spelling, code formatting, replace FSMs and remove unused functions.
+
+This release resolves the following CVEs: CVE-2026-77861, CVE-2026-144197, CVE-2026-127291, CVE-2026-127291 and CVE-2026-123636.
+
+Thanks to all the contributors who have made this release possible, please see [TODO: Link to commit with THANKS update] for an updated list of contributors.
+
 ## Riak KV 3.4.1 Release Notes
 
 This minor release makes the following external changes from [Riak KV 3.4.0](#riak-kv-340-release-notes):

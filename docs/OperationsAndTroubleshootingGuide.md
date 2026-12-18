@@ -14,6 +14,7 @@ The following sections provide guidance when operating or troubleshooting a Riak
 - [Accessing extended configuration options](#extending-configuration)
 - [Making use of logging and statistics](#logging-and-statistics)
 - [Monitoring background operational services](#monitoring-operational-services)
+- [Disable unused interfaces](#disable-unused-interfaces)
 - [Enabling Riak security controls](#enabling-riak-security)
 - [Garbage collection - monitoring and tuning](#garbage-collection---reap-erase-and-scheduled-compaction)
 - [Understanding the contents of a Riak cluster](#data-inspection)
@@ -453,6 +454,73 @@ For information on monitoring inter-cluster reconciliation and repair [refer to 
 
 Each worker pool will regularly log its current queue length and last checkout time (when it last picked up a new piece of work).  There are also riak stats for each pool, giving the average queue time (how long work is waiting in the queue), and work time (how long each piece of work takes).
 
+## Disable Unused Interfaces
+
+With a default configuration, Riak exposes four IP-based interfaces:
+
+- A HTTP API to allow for client connections for standard operations using the HTTP protocol;
+- A PB API to allow for client connections for standard operations using protocol buffers;
+- A Cluster Manager interface to support the legacy riak_repl replication and reconciliation operations;
+- A Handoff interface to support internal transfers of data between nodes during startup, shutdown and cluster configuration changes.
+
+There is an optional fifth listener to support HTTPS connections for client connections.
+
+{: .note }
+> When enabling TLS on the PB API, the same listener is used as with unencrypted PB requests.
+
+The HTTP and PB listeners are used for operational actions as well as application access to the database.  In particular the NextGen replication solution uses this interface for all inter-cluster communication.  It is recommended to use the PB API by default for NextGen replication; so it is common to have this listener enabled, even when applications interacting with Riak do so exclusively via the HTTP interface.
+
+Unused interfaces should be disabled to reduce the potential exposure to security incidents.  Used interfaces should be protected within the infrastructure hosting Riak.
+
+Where insufficient external protective measures are possible [Riak Security should be enabled](#enabling-riak-security) to protection the standard application API.  For other APIs listener specific security can be enabled.
+
+{: .warning }
+> Riak should not be considered to be secure by default.  Exposed APIs cannot by default guarantee protection against either data access or denial of service attacks.
+
+### Disable API Listeners
+
+The API listeners are enabled via `riak.conf`.  To disable the listener comment out the related line for the specific listener: e.g. `listener.http.internal`, `listener.protobuf.internal`, `listener.https.internal`.
+
+### Disable Cluster Manager Listener
+{: .d-inline-block }
+
+Available from Riak 3.4.2
+{: .label .label-purple }
+
+If there is no use of `riak_repl` MDC replication on the cluster, the Cluster Manager listener can be disabled from within `riak.conf` - `mdc.cluster_listener = off`.
+
+NextGen replication will continue to work as before with this listener disabled.  The listener is required only for the legacy `riak_repl` feature.
+
+If the listener cannot be disabled, [further security may be configured for riak_repl](https://docs.riak.com/riak/kv/latest/configuring/v3-multi-datacenter/ssl/index.html).
+
+{: .note }
+> Enabling Riak security will add protection to the standard API, not to the Cluster Manager Listener.
+
+### Disable Handoff Listener
+{: .d-inline-block }
+
+Available from Riak 3.4.2
+{: .label .label-purple }
+
+Handoffs are used to transfer data between nodes during cluster change events (e.g. stop, start, join, leave, repair, location update).  These handoffs by default use a dedicated IP listener.  The listener was added to Riak due to concerns that the internal erlang distribution protocol prior to OTP 22 was subject to head-of-line blocking issues: creating a risk that large handoff batches would defer short internal messages required for standard application access.
+
+In OTP 22 [fragmentation of distribution messages was added](https://www.erlang.org/blog/otp-22-highlights/#fragmented-distribution-messages), reducing the need to control risks of network congestion through a dedicated listener.
+
+Individual nodes can be configured to prefer to use the erlang distribution protocol for handoffs in `riak.conf` - `handoff_preference = dp`.  Once all nodes within the cluster have been both upgraded to support handoffs via the distribution protocol, and configured to prefer this method: the handoff listener can be disabled on each node in the cluster via `riak.conf` - `handoff_listener = off`.
+
+{: .note }
+> The handoff is negotiated by the node wishing to pass data on; if such a node is not configured to use `dp` as its preference, it will attempt to access the handoff listener and then the transfer will fail if the listener is disabled.
+
+To further mitigate risks of head-of-line blocking in Riak, consider reducing the `handoff_batch_threshold_count` in `riak.conf`.
+
+{: .warning }
+> Reducing the batch threshold count may have an impact on handoff performance, but will significantly reduce the risk of handoff failure (e.g. due to timeouts), as well as managing the risk of handoffs impacting other activity.  Reducing the `handoff_batch_threshold_count` from default levels is recommended unless testing indicates the performance benefits of large batches are necessary.  Failed handoffs require the handoff to restart from the start, not the point of failure - so handoff failures may have a significant impact on the time necessary to complete transfers.
+
+If the listener cannot be disabled, [further security may be configured for IP-based handoffs](https://docs.riak.com/riak/kv/latest/using/reference/handoff/index.html#configuring-handoff).
+
+{: .note }
+> Enabling Riak security will add protection to the standard API, not to the Handoff Listener.
+
 ## Enabling Riak Security
 
 {: .warning }
@@ -464,12 +532,15 @@ Riak does have the optional capability to enable additional security controls, w
   - Particularly when using the HTTP API, e.g. through the use of Web Application Firewalls or other HTTP proxying and filtering capability.
 - The Riak security controls are designed to protect Riak from remote connections;
   - The controls can be applied to local connections, but enabling Riak security is insufficient to protect Riak from localhost attacks.
+- The Riak security controls impact only the standard API (that is the HTTP, HTTPS, and PB listener).  They do not protect the cluster manager or handoff listeners, [these must be secured independently](#disable-unused-interfaces).
 
 There are three parts to Riak's security mechanism:
 
 - [TLS enablement](#tls-enablement);
 - [Enabling Security and restricting the Source of requests](#enabling-security-and-restricting-source);
 - [Granting permissions for specific actions](#granting-permissions-for-specific-actions).
+
+Also configurable are [API Block Lists](#api-block-lists) - a low-configuration alternative to provide feature restrictions without enabling Riak security.
 
 ### TLS Enablement
 
@@ -586,6 +657,30 @@ For all other API endpoints, only `source` protection is applied.
 > With the PB API, authentication is provided at the start of a connection, and grants are assessed and cached for that connection to be used against each request.  On the HTTP API, each request on a connection is authenticated and has grant checks made independently on a per-request basis.
 
 Further information on the granting of permissions can be found in the [legacy documentation](https://docs.riak.com/riak/kv/latest/using/security/basics/index.html).
+
+### API Block Lists
+{: .d-inline-block }
+
+Available from Riak 3.4.2
+{: .label .label-purple }
+
+A block list can be added, which will limit the scope of functions available via both the HTTP and PB API if, and only if, [Riak security](#enabling-riak-security) is not enabled.  By default only the `mapreduce` feature is disabled via the API Block list.
+
+The API block list is configured via `riak.conf` as a comma-separated list e.g.:
+
+- `api_block_list = mapreduce, list`
+
+The four API functions which may be blocked are:
+
+- `mapreduce` (blocked by default) - an [API for querying data with Erlang Map and Reduce functions](./OtherAPI.md#the-mapreduce-api);
+- `list` - blocks use of [list keys or list buckets](./OtherAPI.md#the-list-api);
+- `index` - blocks use of legacy index queries as well as use of the [Query API](./QueryAPI.md#riak-kv---query-api);
+- `aaefold` - blocks use of [aaefold](./OtherAPI.md#aae-fold-api), will also prevent use of [replication reconciliation](./ReplicationGuide.md#riak-kv---replication-and-reconciliation) to this node.
+
+(: .warning )
+> If Riak security is enabled, the block list will be ignored.  The block list is a low-configuration alternative to Riak security.
+>
+> The application of the block-list is independent per-node, all nodes must be configured with the block list for the block to be effective.
 
 ## Garbage Collection - Reap, Erase and Scheduled Compaction
 
