@@ -69,7 +69,7 @@
   1},
  {<<"leveled">>,
   {git,"https://github.com/OpenRiak/leveled.git",
-       {ref,"61400e6db0f791868ced172c0fd5c9c8de93ef16"}},
+       {ref,"e67d72443689ea5b289b45c3f21f341c6fd055ee"}},
   1},
  {<<"lz4">>,
   {git,"https://github.com/OpenRiak/erlang-lz4",
