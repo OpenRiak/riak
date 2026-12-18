@@ -29,7 +29,7 @@ There are a number of security changes to protect a Riak cluster from inputs whi
 There are a number of fixes to critical issues  provided as part of this release:
 
 - The [conditional PUT API](https://openriak.github.io/riak/ObjectAPI.html#conditional-requests)  failed to function as expected in conjunction with other Riak features, in particular NextGen Replication, due to an error which caused the PUT to be uncoordinated.
-- An issue whereby the `snyc_on_write` property could cause a crash when used with multi-backend has been resolved.
+- An issue whereby the `sync_on_write` property could cause a crash when used with multi-backend has been resolved.
 - A fault in max_results handling in the [new Query API](https://openriak.github.io/riak/QueryAPI.html) has been resolved, so that queries do not crash when an individual vnode has no remaining results.
 
 There is a performance optimisation within the leveled backend:
@@ -55,7 +55,7 @@ There are a number of minor fixes and functional changes:
 
 This release resolves the following CVEs: CVE-2026-77861, CVE-2026-144197, CVE-2026-127291, CVE-2026-127291 and CVE-2026-123636.
 
-Thanks to all the contributors who have made this release possible, please see [TODO: Link to commit with THANKS update] for an updated list of contributors.
+Thanks to all the contributors who have made this release possible.
 
 ## Riak KV 3.4.1 Release Notes
 
