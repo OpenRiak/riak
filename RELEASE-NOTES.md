@@ -35,7 +35,8 @@ There are a number of fixes to critical issues  provided as part of this release
 There is a performance optimisation within the leveled backend:
 
 - Metadata within the leveled ledger can now be kept in a binary format (`leveled.ledger_value_version = v3`), reducing the volume of term_to_binary and binary_to_term conversion required during both read and write activity.
-  - This improvement is off by default in 3.4.2, the `ledger_value_version` is set to `v2` to support rollback of the release - change the setting in `riak.conf` to get the performance improvement.
+  - This improvement is off by default in 3.4.2, the `ledger_value_version` is set to `v2` to support rollback of the release.
+  - It is possible to change between `v2` and `v3` on this release, just not to revert to a previous release of Riak once `v3` has been configured (without clearing the ledger and rebuilding the backend from the journal).
   - The `v3` format will become the default in a future release.
 
 There are a number of minor fixes and functional changes:
@@ -55,7 +56,9 @@ There are a number of minor fixes and functional changes:
 
 This release resolves the following CVEs: CVE-2026-77861, CVE-2026-144197, CVE-2026-127291, CVE-2026-127291 and CVE-2026-123636.
 
-Thanks to all the contributors who have made this release possible.
+Thanks to [all the contributors](https://github.com/OpenRiak/riak/pull/42/changes/b44610ee70b38c3e9e2e66097fa4a39545ef116d) who have made this release possible.
+
+The release can be used with either OTP 24 or OTP 26.  Use of OTP 24 is now deprecated, unless upgrading from an earlier OTP version (e.g. OTP 22).
 
 ## Riak KV 3.4.1 Release Notes
 
