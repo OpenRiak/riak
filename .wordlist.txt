@@ -149,6 +149,7 @@ foldresult
 jobid
 rtrq
 dataroot
+mdc
 
 # Riak monitoring terms
 nosync
@@ -269,6 +270,7 @@ endraw
 stdout
 sed
 json_pp
+unencrypted
 
 # Product names
 debian
@@ -467,3 +469,4 @@ utils
 yokozuna
 PRs
 roadmap
+CVEs
